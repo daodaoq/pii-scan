@@ -114,6 +114,30 @@ java -Xmx512m -cp out NaiveScan data/big-5m.csv data/j-naive.csv
 java -Xmx512m -cp out FastScan  data/big-5m.csv data/j-fast.csv
 ```
 
+## 1.3 1 亿条（8.6 GB）实测
+
+```bash
+cargo run --release --example gen_data -- --rows 100000000 --out data/big-100m.csv   # 8.6 GB / 100 s
+```
+
+| 实现 | 纯扫描（不写文件） | 扫描 + 写出 8.6 GB 脱敏副本 |
+| --- | --- | --- |
+| Rust | 33.3 / 34.0 / 35.3 s → **231–262 MB/s** | **199.1 / 206.8 s** |
+| Java · `FastScan` | 33.0 / 40.1 s → 218–265 MB/s | 244.9 s |
+| Java · `NaiveScan` | （CPU 主导，与含写出一致） | **1013.4 s = 16 分 53 秒** → 8.6 MB/s |
+
+命中：身份证 100 万 · 银行卡 100 万 · 手机号 100 万 · 邮箱 1 亿（与 5M 数据同一比例）。
+三份 8.6 GB 输出**逐字节一致**（`cmp` 验证）。
+
+**怎么读这两列**
+
+* 第一列是 CPU 能力：Rust 与 `FastScan` 在 1 亿条规模上依然等速（33–40 s，噪声范围内），
+  `NaiveScan` 慢 30 倍（1013 s）；
+* 第二列是 I/O 受限，不能当 CPU 指标：本机 `cp` 8.6 GB 需要 **334 s（26 MB/s）**，
+  两个实现都在写满页缓存后被回刷节流，进程退出时间取决于脏页淘汰速度而不是计算速度。
+  换句话说，**超过几百 MB 的输出，瓶颈从 CPU 换成了磁盘**，语言差异被完全淹没；
+* 内存：Rust 扫 8.6 GB 文件峰值 **7 MB**（`tasklist` 采样），`--dry-run` 与带写出都一样。
+
 ---
 
 ## 2. 输入输出行为
