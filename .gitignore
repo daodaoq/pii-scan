@@ -9,6 +9,13 @@
 *.pii-report.*
 samples/*.masked.*
 
+# javac 输出（benchmark/java 用）
+/out
+/data/java-out
+
+# WorkBuddy 工作区元数据
+/.workbuddy
+
 # 编辑器 / 系统
 .idea/
 .vscode/

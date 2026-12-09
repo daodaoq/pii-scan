@@ -84,6 +84,36 @@ cargo run --release --example gen_data -- --rows 2000000 --out data/big-2m.log -
 
 > `data/` 已在 `.gitignore` 里，压测数据不会进仓库；`samples/` 只有 KB 级演示数据。
 
+## 1.2 Rust vs Java 实测（同一份数据、同一套规则）
+
+`benchmark/java/` 下有两个等价的 Java 实现，都做了 GB 11643 校验位、出生日期、Luhn、
+数字边界与等长脱敏，**输出与 Rust 版逐字节一致**（`cmp` 验证过 421 MB 文件）：
+
+| 实现 | 500 万行 / 421.5 MB | 吞吐 | 相对 Rust |
+| --- | --- | --- | --- |
+| Rust（本仓库） | 2.17 s | 195 MB/s | 1× |
+| Java · `FastScan`（byte 级直扫，无正则、无 per-line String） | 1.93 – 2.05 s | 206 – 218 MB/s | ≈ 1× |
+| Java · `NaiveScan`（`readLine` + 每行 5 个 `Matcher.find` + `StringBuilder`） | 43.0 – 46.3 s | 9.1 MB/s | ≈ 21× |
+
+结论：**差距不在「Java 慢」，而在「每行要不要造对象、正则要不要每行跑」**。
+`NaiveScan` 每行要 `toLowerCase()` + 5 次 `Matcher.find()` + `ArrayList` + `StringBuilder`，
+500 万行 = 500 万个 `String` + 上千万次正则调用；`FastScan` 按字节扫、复用缓冲、
+只在候选行做校验，JIT 编译后与 Rust 基本同速 —— 但它已经是在用写 Rust 的方式写 Java。
+
+公平性说明：
+
+* `FastScan` 只实现「扫描 + 脱敏写出」，没有 GBK 回退、原子写、JSON 报告、目录并行；
+  Rust 版这些都做了（对本数据集开销可忽略，但功能更多）；
+* 两边都是单线程；
+* Java 是单次 JVM 启动，JIT 未充分预热（2 秒就跑完），常驻 JVM 重复跑还会再快一些。
+
+```bash
+mkdir -p out
+javac -encoding UTF-8 -d out benchmark/java/*.java
+java -Xmx512m -cp out NaiveScan data/big-5m.csv data/j-naive.csv
+java -Xmx512m -cp out FastScan  data/big-5m.csv data/j-fast.csv
+```
+
 ---
 
 ## 2. 输入输出行为
@@ -209,7 +239,9 @@ src/
 ├── timeutil.rs    // 本地时区 ISO-8601 与日期合法性
 └── error.rs       // thiserror 定义的库层错误
 samples/           // 示例数据集（校验位合法）
-scripts/           // 数据生成脚本
+scripts/           // 数据生成脚本（Python，生成 samples/）
+benchmark/java/    // 等价 Java 实现（性能对比用，见 §1.2）
+examples/          // gen_data.rs：百万级压测数据生成器
 rules/default.yaml // 内置规则的可读版本
 ```
 
