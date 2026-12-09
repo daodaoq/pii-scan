@@ -1,0 +1,5 @@
+2026-12-09T10:00:01Z INFO  user=zhangwei@corp.com id=110105199003071239 card=6222020200112233446 ip=10.1.2.3
+2026-12-09T10:00:02Z INFO  联系电话: 13812345678，已绑定银行卡 6222 0202 0011 2233 440
+2026-12-09T10:00:03Z DEBUG order=202612090000000012 elapsed=3ms msg="ok"
+2026-12-09T10:00:04Z WARN  mail delivery failed for li.na@example.com.cn (retry 2)
+2026-12-09T10:00:05Z INFO  无敏感信息的一行：handler=order.create status=200

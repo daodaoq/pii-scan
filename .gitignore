@@ -1,0 +1,17 @@
+# Rust / Cargo
+/target
+
+# 压测数据（百万级，可随时用 examples/gen_data.rs 重新生成）
+/data
+
+# 扫描产物（脱敏副本、报告）不提交
+*.masked.*
+*.pii-report.*
+samples/*.masked.*
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
